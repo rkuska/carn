@@ -1,9 +1,9 @@
 # Performance Baseline
 
-Refreshed on April 19, 2026.
+Refreshed on December 1, 2026.
 
 This file now reflects a full-suite rerun on Apple M4 Pro, darwin/arm64,
-captured ahead of the v0.4.0 tag.
+with Go 1.27.4 on macOS 27.0, captured ahead of the v0.5.0 tag.
 
 ## Workflow
 
@@ -35,78 +35,134 @@ go test -run '^$' -bench 'Benchmark(StatsOverviewRender|StatsHeatmapRender|Stats
 
 ## Delta Summary
 
-Compared to the previous April 16 refresh. Most benchmarks stayed inside
-normal rerun drift. The viewer render and search paths picked up small wins
-after the scroll-preservation and selection-mode work, while the cold
-canonical-list path and the stats performance render nudged slightly upward
-within typical rerun noise. Notable movers:
+Compared to the previous April 19 refresh. Allocations held steady almost
+everywhere, but ns/op moved by more than 5% on over half of the suite. Most
+of that is environment drift, not code: the v0.4.0 source was re-measured
+on December 1 on the same machine and toolchain, and it reproduces the new
+figures for the archive, source scan, canonical list and parse, stats
+compute and browser list load benchmarks. Stats aggregation got faster and
+the file-walking paths got slower without a code change behind either.
 
-- `BenchmarkViewerRenderContent`: `2,070` -> `1,854` ns/op (`-10.4%`),
-  `0` -> `0` B/op, `0` -> `0` allocs/op.
-- `BenchmarkViewerSearch`: `625.0` -> `534.0` ns/op (`-14.6%`),
-  `0` -> `0` B/op, `0` -> `0` allocs/op.
-- `BenchmarkStatsOverviewRender`: `72,406` -> `67,610` ns/op (`-6.6%`),
-  `30,744` -> `30,744` B/op (`+0.0%`), `334` -> `334` allocs/op (`+0.0%`).
-- `BenchmarkStatsPerformanceRender`: `147,337` -> `159,433` ns/op (`+8.2%`),
-  `82,687` -> `82,814` B/op (`+0.2%`), `651` -> `651` allocs/op (`+0.0%`).
-- `BenchmarkCanonicalStoreListCold`: `1,649,045` -> `1,782,627` ns/op
-  (`+8.1%`), `1,290,493` -> `1,290,494` B/op (`+0.0%`),
-  `25,484` -> `25,484` allocs/op (`+0.0%`).
-- `BenchmarkCanonicalStoreLoadTranscript`: `214,687` -> `226,249` ns/op
-  (`+5.4%`), `668,120` -> `668,120` B/op (`+0.0%`),
+Movers caused by the code:
+
+- `BenchmarkBrowserOpenConversationWarm`: `48,023` -> `64,432` ns/op
+  (`+34.2%`), `536` -> `112,001` B/op, `8` -> `22` allocs/op. Opening a
+  transcript now builds the Context Series and the dock's step data once.
+  v0.4.0 measured on December 1 is `31,436` ns/op, `397` B/op and `7`
+  allocs/op, so the change costs about 33 microseconds per open.
+- `BenchmarkViewerRenderContent`: `1,854` -> `1,555` ns/op (`-16.1%`),
+  `0` -> `0` B/op, `0` -> `0` allocs/op. v0.4.0 measured on December 1 is
+  `1,463` ns/op, so the cached render is about 6% slower than v0.4.0 on
+  the same toolchain and the drop against April is drift.
+
+Movers reproduced by the v0.4.0 source on December 1 (environment drift):
+
+- `BenchmarkCollectFilesToSync`: `4,386,111` -> `5,488,254` ns/op
+  (`+25.1%`), `601,668` -> `603,879` B/op (`+0.4%`),
+  `4,451` -> `4,452` allocs/op (`+0.0%`).
+- `BenchmarkStreamImportAnalysis`: `4,146,486` -> `5,201,632` ns/op
+  (`+25.4%`), `570,295` -> `572,437` B/op (`+0.4%`),
+  `4,214` -> `4,214` allocs/op (`+0.0%`).
+- `BenchmarkCanonicalStoreScanSessions`: `7,041,232` -> `8,232,660` ns/op
+  (`+16.9%`), `3,424,631` -> `3,399,904` B/op (`-0.7%`),
+  `29,974` -> `29,991` allocs/op (`+0.1%`).
+- `BenchmarkCanonicalStoreParseConversationWithSubagents`:
+  `1,918,770` -> `2,124,857` ns/op (`+10.7%`),
+  `1,104,336` -> `1,104,916` B/op (`+0.1%`),
+  `16,823` -> `16,823` allocs/op (`+0.0%`).
+- `BenchmarkScanRollouts`: `6,488,075` -> `7,446,045` ns/op (`+14.8%`),
+  `6,933,646` -> `7,001,380` B/op (`+1.0%`),
+  `88,003` -> `88,021` allocs/op (`+0.0%`).
+- `BenchmarkCanonicalStoreParseConversations`: `5,691,901` -> `6,180,434`
+  ns/op (`+8.6%`), `7,387,040` -> `7,396,912` B/op (`+0.1%`),
+  `100,592` -> `100,585` allocs/op (`-0.0%`).
+- `BenchmarkCanonicalStoreListCold`: `1,782,627` -> `1,537,318` ns/op
+  (`-13.8%`), `1,290,494` -> `1,178,759` B/op (`-8.7%`),
+  `25,484` -> `23,326` allocs/op (`-8.5%`).
+- `BenchmarkBrowserLoadSessionsWarm`: `35,056` -> `28,157` ns/op
+  (`-19.7%`), `4,977` -> `4,977` B/op (`+0.0%`),
+  `85` -> `85` allocs/op (`+0.0%`).
+- `BenchmarkComputeOverview`: `-15.7%`, `-15.5%` and `-16.0%` ns/op at
+  100, 1000 and 10000 sessions (`116,927` -> `98,839` at 1000), with
+  B/op and allocs/op unchanged.
+- `BenchmarkComputeActivity/1000`: `140,873` -> `117,163` ns/op
+  (`-16.8%`), B/op and allocs/op unchanged.
+- `BenchmarkComputeTokenGrowth`: `-33.8%` and `-35.0%` ns/op at 100 and
+  1000 sessions (`595,815` -> `387,520` at 1000), with B/op and allocs/op
+  unchanged.
+- `BenchmarkComputeCache`: `-17.7%`, `-19.6%` and `-19.8%` ns/op at 100,
+  1000 and 10000 sessions (`95,382` -> `76,689` at 1000), with B/op and
+  allocs/op unchanged.
+
+Movers not re-measured on v0.4.0:
+
+- `BenchmarkBrowserLoadSessionsCold`: `1,430,022` -> `1,354,212` ns/op
+  (`-5.3%`), `1,296,149` -> `1,183,645` B/op (`-8.7%`),
+  `25,565` -> `23,409` allocs/op (`-8.4%`). It sits on top of
+  `BenchmarkCanonicalStoreListCold` and moved with it.
+- `BenchmarkCanonicalStoreLoadTranscript`: `226,249` -> `206,548` ns/op
+  (`-8.7%`), `668,120` -> `668,136` B/op (`+0.0%`),
   `636` -> `636` allocs/op (`+0.0%`).
-- `BenchmarkCanonicalStoreParseConversations`: `5,421,556` -> `5,691,901`
-  ns/op (`+5.0%`), `7,370,355` -> `7,387,040` B/op (`+0.2%`),
-  `100,582` -> `100,592` allocs/op (`+0.0%`).
-- `BenchmarkComputeStreaks/1000`: `9,105` -> `9,576` ns/op (`+5.2%`),
-  `2,304` -> `2,304` B/op (`+0.0%`), `1` -> `1` allocs/op (`+0.0%`).
+- `BenchmarkComputeStreaks/1000`: `9,576` -> `9,058` ns/op (`-5.4%`),
+  B/op and allocs/op unchanged.
+- `BenchmarkToolAggregation/1000`: `95,185` -> `88,054` ns/op (`-7.5%`),
+  B/op and allocs/op unchanged.
+- `BenchmarkComputePerformance`: `-5.9%` and `-5.4%` ns/op at 100 and
+  1000 sessions (`552,064` -> `522,156` at 1000), allocs/op unchanged.
+- `BenchmarkCollectPerformanceSequenceSessions`: `-11.2%` and `-8.1%`
+  ns/op at 100 and 1000 sessions (`315,010` -> `289,485` at 1000),
+  allocs/op unchanged.
+
+The five `internal/app/stats` render rows and the Context Growth rows have
+no comparable earlier figure: their previous numbers came from a different
+machine (see Notes).
 
 Results (Apple M4 Pro, darwin/arm64):
 
 | Category | Package | Benchmark | ns/op | B/op | allocs/op |
 | --- | --- | --- | ---: | ---: | ---: |
-| `User-Facing` | `internal/app/browser` | BenchmarkBrowserLoadSessionsCold | 1,430,022 | 1,296,149 | 25,565 |
-| `User-Facing` | `internal/app/browser` | BenchmarkBrowserLoadSessionsWarm | 35,056 | 4,977 | 85 |
-| `User-Facing` | `internal/app/browser` | BenchmarkBrowserOpenConversationWarm | 48,023 | 536 | 8 |
-| `User-Facing` | `internal/app/browser` | BenchmarkBrowserDeepSearchWarm | 1,490,853 | 9,512 | 237 |
-| `User-Facing` | `internal/app/browser` | BenchmarkViewerRenderContent | 1,854 | 0 | 0 |
-| `User-Facing` | `internal/app/browser` | BenchmarkViewerSearch | 534.0 | 0 | 0 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/100 | 11,253 | 912 | 5 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/1000 | 116,927 | 912 | 5 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/10000 | 1,187,626 | 912 | 5 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeActivity/1000 | 140,873 | 66,368 | 61 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeTokenGrowth/100 | 59,412 | 1,056 | 3 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeTokenGrowth/1000 | 595,815 | 1,056 | 3 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeStreaks/1000 | 9,576 | 2,304 | 1 |
-| `User-Facing` | `internal/stats` | BenchmarkToolAggregation/1000 | 95,185 | 384 | 5 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeCache/100 | 12,256 | 10,832 | 7 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeCache/1000 | 95,382 | 10,832 | 7 |
-| `User-Facing` | `internal/stats` | BenchmarkComputeCache/10000 | 902,984 | 10,832 | 7 |
-| `User-Facing` | `internal/stats` | BenchmarkComputePerformance/100 | 64,125 | 33,511 | 139 |
-| `User-Facing` | `internal/stats` | BenchmarkComputePerformance/1000 | 552,064 | 55,429 | 139 |
-| `User-Facing` | `internal/stats` | BenchmarkComputePerformanceWithSequence/100 | 71,258 | 51,540 | 175 |
-| `User-Facing` | `internal/stats` | BenchmarkComputePerformanceWithSequence/1000 | 586,835 | 73,457 | 175 |
-| `User-Facing` | `internal/stats` | BenchmarkCollectPerformanceSequenceSessions/100 | 31,190 | 41,296 | 433 |
-| `User-Facing` | `internal/stats` | BenchmarkCollectPerformanceSequenceSessions/1000 | 315,010 | 414,355 | 4,333 |
-| `User-Facing` | `internal/app/stats` | BenchmarkStatsOverviewRender | 251,143 | 70,851 | 601 |
-| `User-Facing` | `internal/app/stats` | BenchmarkStatsHeatmapRender | 21,862 | 13,040 | 65 |
-| `User-Facing` | `internal/app/stats` | BenchmarkStatsHistogramRender | 159,202 | 16,216 | 390 |
-| `User-Facing` | `internal/app/stats` | BenchmarkStatsCacheRender | 1,273,597 | 268,746 | 3,273 |
-| `User-Facing` | `internal/app/stats` | BenchmarkStatsPerformanceRender | 277,160 | 82,274 | 651 |
-| `App-Triggered Maintenance` | `internal/source/claude` | BenchmarkCanonicalStoreScanSessions | 7,041,232 | 3,424,631 | 29,974 |
-| `App-Triggered Maintenance` | `internal/source/claude` | BenchmarkCanonicalStoreParseConversationWithSubagents | 1,918,770 | 1,104,336 | 16,823 |
-| `App-Triggered Maintenance` | `internal/source/codex` | BenchmarkScanRollouts | 6,488,075 | 6,933,646 | 88,003 |
-| `App-Triggered Maintenance` | `internal/source/codex` | BenchmarkLoadConversation | 216,323 | 122,326 | 1,187 |
-| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreFullRebuild | 45,094,213 | 21,960,845 | 369,833 |
-| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreIncrementalRebuild | 13,531,825 | 4,425,775 | 66,318 |
-| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreParseConversations | 5,691,901 | 7,387,040 | 100,592 |
-| `App-Triggered Maintenance` | `internal/archive` | BenchmarkCollectFilesToSync | 4,386,111 | 601,668 | 4,451 |
-| `App-Triggered Maintenance` | `internal/archive` | BenchmarkStreamImportAnalysis | 4,146,486 | 570,295 | 4,214 |
-| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreListCold | 1,782,627 | 1,290,494 | 25,484 |
-| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreListWarm | 244.3 | 240 | 2 |
-| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreSearchChunkCountQuery | 5,096 | 384 | 13 |
-| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreDeepSearch | 1,390,311 | 6,920 | 192 |
-| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreLoadTranscript | 226,249 | 668,120 | 636 |
+| `User-Facing` | `internal/app/browser` | BenchmarkBrowserLoadSessionsCold | 1,354,212 | 1,183,645 | 23,409 |
+| `User-Facing` | `internal/app/browser` | BenchmarkBrowserLoadSessionsWarm | 28,157 | 4,977 | 85 |
+| `User-Facing` | `internal/app/browser` | BenchmarkBrowserOpenConversationWarm | 64,432 | 112,001 | 22 |
+| `User-Facing` | `internal/app/browser` | BenchmarkBrowserDeepSearchWarm | 1,430,797 | 9,547 | 237 |
+| `User-Facing` | `internal/app/browser` | BenchmarkViewerRenderContent | 1,555 | 0 | 0 |
+| `User-Facing` | `internal/app/browser` | BenchmarkViewerSearch | 551.2 | 0 | 0 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/100 | 9,484 | 912 | 5 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/1000 | 98,839 | 912 | 5 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeOverview/10000 | 998,021 | 912 | 5 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeActivity/1000 | 117,163 | 66,368 | 61 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeTokenGrowth/100 | 39,309 | 1,056 | 3 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeTokenGrowth/1000 | 387,520 | 1,056 | 3 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeStreaks/1000 | 9,058 | 2,304 | 1 |
+| `User-Facing` | `internal/stats` | BenchmarkToolAggregation/1000 | 88,054 | 384 | 5 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeCache/100 | 10,090 | 10,832 | 7 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeCache/1000 | 76,689 | 10,832 | 7 |
+| `User-Facing` | `internal/stats` | BenchmarkComputeCache/10000 | 724,312 | 10,832 | 7 |
+| `User-Facing` | `internal/stats` | BenchmarkComputePerformance/100 | 60,311 | 33,511 | 139 |
+| `User-Facing` | `internal/stats` | BenchmarkComputePerformance/1000 | 522,156 | 55,427 | 139 |
+| `User-Facing` | `internal/stats` | BenchmarkComputePerformanceWithSequence/100 | 70,984 | 51,540 | 175 |
+| `User-Facing` | `internal/stats` | BenchmarkComputePerformanceWithSequence/1000 | 583,704 | 73,457 | 175 |
+| `User-Facing` | `internal/stats` | BenchmarkCollectPerformanceSequenceSessions/100 | 27,708 | 41,296 | 433 |
+| `User-Facing` | `internal/stats` | BenchmarkCollectPerformanceSequenceSessions/1000 | 289,485 | 414,353 | 4,333 |
+| `User-Facing` | `internal/app/stats` | BenchmarkStatsOverviewRender | 106,384 | 70,857 | 601 |
+| `User-Facing` | `internal/app/stats` | BenchmarkStatsHeatmapRender | 8,269 | 13,040 | 65 |
+| `User-Facing` | `internal/app/stats` | BenchmarkStatsHistogramRender | 60,651 | 16,216 | 390 |
+| `User-Facing` | `internal/app/stats` | BenchmarkStatsCacheRender | 487,321 | 268,785 | 3,273 |
+| `User-Facing` | `internal/app/stats` | BenchmarkStatsPerformanceRender | 112,504 | 83,150 | 651 |
+| `App-Triggered Maintenance` | `internal/source/claude` | BenchmarkCanonicalStoreScanSessions | 8,232,660 | 3,399,904 | 29,991 |
+| `App-Triggered Maintenance` | `internal/source/claude` | BenchmarkCanonicalStoreParseConversationWithSubagents | 2,124,857 | 1,104,916 | 16,823 |
+| `App-Triggered Maintenance` | `internal/source/codex` | BenchmarkScanRollouts | 7,446,045 | 7,001,380 | 88,021 |
+| `App-Triggered Maintenance` | `internal/source/codex` | BenchmarkLoadConversation | 219,489 | 122,364 | 1,187 |
+| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreFullRebuild | 44,870,289 | 21,992,237 | 369,916 |
+| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreIncrementalRebuild | 13,684,552 | 4,463,144 | 65,960 |
+| `App-Triggered Maintenance` | `internal/canonical` | BenchmarkCanonicalStoreParseConversations | 6,180,434 | 7,396,912 | 100,585 |
+| `App-Triggered Maintenance` | `internal/archive` | BenchmarkCollectFilesToSync | 5,488,254 | 603,879 | 4,452 |
+| `App-Triggered Maintenance` | `internal/archive` | BenchmarkStreamImportAnalysis | 5,201,632 | 572,437 | 4,214 |
+| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreListCold | 1,537,318 | 1,178,759 | 23,326 |
+| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreListWarm | 239.1 | 240 | 2 |
+| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreSearchChunkCountQuery | 4,933 | 400 | 13 |
+| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreDeepSearch | 1,387,613 | 6,952 | 192 |
+| `Diagnostic Internal` | `internal/canonical` | BenchmarkCanonicalStoreLoadTranscript | 206,548 | 668,136 | 636 |
 
 Notes:
 - Benchmarks live with the package that owns the runtime path.
@@ -135,17 +191,14 @@ Notes:
   `BenchmarkStatsHistogramRender`, `BenchmarkStatsCacheRender`, and
   `BenchmarkStatsPerformanceRender` isolate the stats-view render paths that
   shape the TUI output once the snapshot is ready.
-- The five `internal/app/stats` render rows were re-measured on
-  October 26, 2026 on AMD Ryzen 5 PRO 3600, linux/amd64, so their ns/op is
-  not comparable with the Apple M4 Pro rows. Earlier figures, including the
-  April 19 refresh, measured an empty time window: the bench model's 30d
-  range followed the wall clock while the generated sessions end on
+- The five `internal/app/stats` render rows are not comparable with the
+  April 19 refresh, which measured an empty time window: the bench model's
+  30d range followed the wall clock while the generated sessions end on
   2026-03-07, so from early April every render ran on zero sessions. The
-  bench model is now anchored to the latest generated session. On the same
-  machine the empty-window run measured Overview `126,225` ns / `30,746` B /
-  `334` allocs, Heatmap `21,018` / `7,408` / `59`, Histogram `92,338` /
-  `9,424` / `249`, Cache `148,672` / `34,641` / `373`, and Performance
-  `274,618` / `82,207` / `651`.
+  bench model has been anchored to the latest generated session since
+  October 26, 2026. The figures recorded that day came from an AMD Ryzen 5
+  PRO 3600, linux/amd64; this refresh is their first Apple M4 Pro
+  measurement.
 - `BenchmarkCanonicalStoreListCold`, `BenchmarkCanonicalStoreListWarm`, and
   `BenchmarkCanonicalStoreSearchChunkCountQuery` are diagnostic internal probes,
   not end-user latency metrics.
@@ -161,6 +214,7 @@ Notes:
   until the relevant benchmark and `pprof` output point to the target path.
 - The top allocation-byte benchmarks in the current suite are
   `BenchmarkCanonicalStoreFullRebuild`,
+  `BenchmarkViewerRenderContentLedger` (a cold render on every iteration),
   `BenchmarkCanonicalStoreParseConversations`,
   `BenchmarkScanRollouts`,
   `BenchmarkCanonicalStoreIncrementalRebuild`, and
@@ -172,39 +226,43 @@ Notes:
   functions such as `benchSessionJSONLLongConversation`,
   `makeBenchRawArchive`, `benchRolloutJSONL`, `makeBenchRawCodexCorpus`, and
   `newViewerModel` can appear in profiles alongside product hot paths.
-- This April 19 full-suite refresh supersedes the previous baseline in this
-  file and was captured ahead of the v0.4.0 tag. Viewer render and search
-  paths dropped in runtime while a handful of canonical and stats paths
-  nudged upward within rerun noise; allocation counts held steady across
-  the suite.
+- This December 1 full-suite refresh supersedes the previous baseline in
+  this file and was captured ahead of the v0.5.0 tag. It is the first
+  refresh where every row, including the stats render and Context Growth
+  rows, comes from the same machine. When a refresh follows a toolchain or
+  OS upgrade, re-measure the previous tag on the same day before reading a
+  ns/op movement as a code change.
 - Refresh this file whenever benchmark commands or meaningful results change.
 
 ## Context Growth Benchmarks
 
 The Turn Ledger and the Context Dock added the benchmarks below. They were
-captured on AMD Ryzen 5 PRO 3600, linux/amd64, a different machine than the
-tables above, so compare them only with each other.
+first captured on AMD Ryzen 5 PRO 3600, linux/amd64; the figures here are
+from the December 1 refresh on Apple M4 Pro, darwin/arm64, like the table
+above.
 
 | Package | Benchmark | ns/op | B/op | allocs/op |
 | --- | --- | ---: | ---: | ---: |
-| `internal/conversation` | BenchmarkContextSeries/1000 | 15,396 | 24,528 | 9 |
-| `internal/conversation` | BenchmarkContextSeries/10000 | 166,423 | 393,168 | 14 |
-| `internal/app/elements` | BenchmarkRenderContextDock/40 | 293,130 | 41,257 | 636 |
-| `internal/app/elements` | BenchmarkRenderContextDock/400 | 904,970 | 87,048 | 2,294 |
-| `internal/app/browser` | BenchmarkViewerRenderContentLedger/ledger=false | 9,511,087 | 8,224,948 | 20,380 |
-| `internal/app/browser` | BenchmarkViewerRenderContentLedger/ledger=true | 9,865,914 | 8,874,097 | 20,430 |
-| `internal/app/browser` | BenchmarkViewerDockView | 348,928 | 54,115 | 720 |
+| `internal/conversation` | BenchmarkContextSeries/1000 | 9,176 | 24,528 | 9 |
+| `internal/conversation` | BenchmarkContextSeries/10000 | 97,763 | 393,168 | 14 |
+| `internal/app/elements` | BenchmarkRenderContextDock/40 | 114,012 | 41,276 | 638 |
+| `internal/app/elements` | BenchmarkRenderContextDock/400 | 321,872 | 87,057 | 2,296 |
+| `internal/app/browser` | BenchmarkViewerRenderContentLedger/ledger=false | 4,730,165 | 8,266,695 | 20,367 |
+| `internal/app/browser` | BenchmarkViewerRenderContentLedger/ledger=true | 5,025,760 | 8,932,660 | 20,416 |
+| `internal/app/browser` | BenchmarkViewerDockView | 131,085 | 54,350 | 732 |
 
 - `BenchmarkContextSeries` builds the series from 1,000 and 10,000 messages in
   one pass; it runs once per loaded transcript, never while rendering.
 - `BenchmarkViewerRenderContentLedger` drops the render cache on every
   iteration (200 requests, tools and results shown) and compares the cold
   render with the ledger off and on. Annotated role headers are cached by
-  annotation, so toggles after the first render cost about 4% more. The very
-  first render of that conversation with the ledger on is about 65% slower
-  (`15.7 ms` against `9.5 ms`) because every annotated header is built once.
+  annotation, so toggles after the first render cost about 6% more. The very
+  first render of that conversation with the ledger on is slower because
+  every annotated header is built once; on the AMD Ryzen machine it measured
+  `15.7 ms` against `9.5 ms`, about 65% more. That figure has not been
+  re-measured on Apple M4 Pro.
 - `BenchmarkViewerDockView` is the per-scroll cost of redrawing the dock; only
   the cursor and the readout change, the column layout is cached on the viewer.
 - `BenchmarkViewerRenderContent` serves the render cache and does not exercise
-  the ledger; on the same machine it measured `2,225` ns/op before and
-  `2,270` ns/op after the change, with `0` allocs/op both times.
+  the ledger; on December 1 it measured `1,463` ns/op on the v0.4.0 source
+  and `1,555` ns/op on this release, with `0` allocs/op both times.

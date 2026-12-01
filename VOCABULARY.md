@@ -138,12 +138,12 @@ Use these terms when referring to different parts of the project in prompts.
 |---|---|
 | **Viewer** | The read-only transcript display component. |
 | **Viewport** | The scrollable content area within the viewer. |
-| **Segment** | A visual chunk of the transcript. Types: `segmentRoleHeader`, `segmentMarkdown`, `segmentThinking`, `segmentToolCall`, `segmentToolResult`. |
+| **Segment** | A visual chunk of the transcript. Types: `segmentRoleHeader`, `segmentMarkdown`, `segmentThinking`, `segmentThinkingUnavailable`, `segmentToolCall`, `segmentToolResult`, `segmentContextReset`. |
 | **Role Header** | A divider line ("User" or "Assistant") separating turns. |
 | **Thinking Block** | Claude's extended thinking, rendered with a left `▎` border. |
 | **Thinking Unavailable Note** | A Codex-only transcript block shown when reasoning existed for a reply but no readable thinking summary was stored. |
 | **Initial Prompt** | The first user message, rendered with a distinctive left `▎` border. |
-| **Toggles** | Visibility controls: `t` thinking, `T` tools, `R` tool results, `m` system messages, `p` plans, `s` sidechains. |
+| **Toggles** | Visibility controls: `t` thinking, `T` tools, `R` tool results, `m` system messages, `p` plans, `s` sidechains, `C` **Turn Ledger**, `c` **Context Dock**. |
 | **Transcript Search** | `/` within the viewer — searches the rendered transcript text. `n`/`N` to navigate matches. |
 | **Selection Mode** | A viewer sub-mode that lets users select a range of rendered transcript text with the keyboard and copy a cleaned, marker-free version to the clipboard. |
 
