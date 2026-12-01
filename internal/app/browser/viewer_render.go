@@ -203,18 +203,6 @@ func (m viewerModel) withLedger(segments []transcriptSegment) []transcriptSegmen
 	return applyContextLedger(segments, m.session.Messages, m.contextSeries)
 }
 
-func (m viewerModel) renderSelectionContent(key viewerRenderKey) viewerModel {
-	content, offsets := renderVisibleConversationOffsets(m.session, m.opts, m.planExpanded)
-	value := viewerRenderValue{
-		rawContent:   content,
-		baseContent:  content,
-		searchLines:  buildSearchIndex(content),
-		contextLines: el.NewContextLineMap(content, offsets),
-	}
-	m = m.storeRenderCache(key, value)
-	return m.applyRenderedContent(value)
-}
-
 func renderSegmentCached(
 	sb *strings.Builder,
 	seg transcriptSegment,

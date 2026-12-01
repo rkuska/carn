@@ -226,8 +226,10 @@ Press `?` at any time to open the help overlay.
 - `y` copies the visible conversation, a selected plan, or the raw source
   files to the clipboard.
 - `v` toggles selection mode — hides pane borders and line padding so you
-  can drag with the mouse to select clean text. Press `v` again to restore
-  the framed view.
+  can drag with the mouse to select clean text. Long lines wrap to the pane
+  width so nothing is cut off; a mouse selection carries a line break at
+  each wrap, while `y` copies the original unwrapped text. Press `v` again
+  to restore the framed view.
 - Native terminal selection is also available as a fallback: hold **Option**
   while dragging on macOS Terminal and iTerm2, or **Shift** while dragging
   on most Linux terminals, to bypass the TUI and select directly.

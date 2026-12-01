@@ -312,8 +312,12 @@ func (m viewerModel) toggleSelectionMode() viewerModel {
 	return m.applySelectionMode().renderContent()
 }
 
+// applySelectionMode sizes the viewport for the current mode. It drops the
+// sideways scroll as well: Selection Mode text is wrapped to the pane, so an
+// offset left over from the framed view would hide the start of every line.
 func (m viewerModel) applySelectionMode() viewerModel {
 	m.viewport.Style = viewportStyle(m.selectionMode)
+	m.viewport.SetXOffset(0)
 	m.viewport.SetWidth(m.viewportWidth())
 	return m.applyViewportHeight()
 }
