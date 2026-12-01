@@ -34,8 +34,8 @@ None.
 | --- | --- | ---: | ---: | ---: |
 | internal/source/claude/scanner_record_fast.go | source | 197 | 74 | 219 |
 | internal/conversation/conversation_display.go | source | 261 | 73 | 289 |
+| internal/app/browser/viewer_render.go | source | 325 | 71 | 369 |
 | internal/config/config.go | source | 310 | 71 | 367 |
-| internal/app/browser/viewer_render.go | source | 326 | 70 | 367 |
 | internal/source/claude/scanner_parse.go | source | 287 | 68 | 329 |
 | internal/source/claude/known_schema_extras.go | source | 241 | 68 | 269 |
 | internal/canonical/sqlite_db.go | source | 341 | 67 | 365 |
@@ -66,7 +66,7 @@ None.
 | internal/source/codex/json_field.go | source | 374 | 46 | 396 |
 | internal/app/stats/model.go | source | 354 | 42 | 400 |
 | internal/source/codex/drift.go | source | 337 | 40 | 387 |
-| internal/app/browser/viewer_model.go | source | 361 | 31 | 399 |
+| internal/app/browser/viewer_model.go | source | 361 | 31 | 397 |
 | internal/canonical/store_integration_test.go | test | 661 | 29 | 792 |
 | internal/app/browser/browser_test.go | test | 615 | 25 | 748 |
 | internal/source/codex/records.go | source | 342 | 17 | 355 |
@@ -86,9 +86,9 @@ None.
 | Module | Source Files | Source Code | Source Complexity | Source Lines | Test Files | Test Code | Test Complexity | Test Lines |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | internal/source/claude | 34 | 4981 | 1114 | 5533 | 20 | 2795 | 81 | 3174 |
-| internal/app/browser | 47 | 5904 | 989 | 6787 | 34 | 6514 | 280 | 7988 |
+| internal/app/browser | 47 | 5901 | 991 | 6780 | 35 | 6738 | 305 | 8260 |
 | internal/canonical | 30 | 4688 | 964 | 5151 | 15 | 4091 | 164 | 4706 |
-| internal/app/elements | 38 | 5205 | 920 | 6040 | 12 | 1676 | 66 | 2049 |
+| internal/app/elements | 39 | 5316 | 945 | 6189 | 13 | 1856 | 74 | 2272 |
 | internal/source/codex | 35 | 4932 | 907 | 5513 | 13 | 2538 | 83 | 2822 |
 | internal/app/stats | 46 | 5555 | 745 | 6202 | 22 | 4572 | 65 | 5358 |
 | internal/stats | 33 | 4895 | 672 | 5397 | 25 | 5073 | 117 | 5787 |

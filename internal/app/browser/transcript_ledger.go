@@ -69,7 +69,7 @@ func renderContextResetSegment(theme *el.Theme, item el.LedgerItem, width int) s
 // Ledger put one on it.
 func renderToolCallSegment(theme *el.Theme, seg transcriptSegment, width int) string {
 	if !seg.ledger.HasGrowth {
-		return renderStyledToolCall(theme, seg.text)
+		return theme.RenderToolCall(seg.text, width) + "\n"
 	}
 	tag := theme.RenderGrowthTag(seg.ledger.Growth, seg.ledger.GrowthLarge)
 	return theme.RenderGrowthTagLine(seg.text, tag, width) + "\n"

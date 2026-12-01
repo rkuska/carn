@@ -215,7 +215,7 @@ func renderSegmentCached(
 ) {
 	switch seg.kind {
 	case segmentMarkdown:
-		rendered := renderMarkdownSegment(seg.text, renderer, rendererErr, mdCache)
+		rendered := renderMarkdownSegment(seg.text, renderer, rendererErr, contentWidth, mdCache)
 		if seg.continuation {
 			rendered = el.CollapseLeadingBlankLines(rendered)
 		}
@@ -225,9 +225,9 @@ func renderSegmentCached(
 	case segmentRoleHeader:
 		sb.WriteString(renderRoleHeaderCached(theme, seg.role, seg.ledger.Annotation, contentWidth, roleCache))
 	case segmentThinking:
-		sb.WriteString(renderThinkingBlock(theme, seg.text))
+		sb.WriteString(renderThinkingBlock(theme, seg.text, contentWidth))
 	case segmentThinkingUnavailable:
-		sb.WriteString(renderThinkingUnavailableBlock(theme))
+		sb.WriteString(renderThinkingUnavailableBlock(theme, contentWidth))
 	case segmentToolCall:
 		sb.WriteString(renderToolCallSegment(theme, seg, contentWidth))
 	case segmentContextReset:
@@ -239,6 +239,7 @@ func renderMarkdownSegment(
 	text string,
 	renderer *glamour.TermRenderer,
 	rendererErr error,
+	width int,
 	mdCache map[string]string,
 ) string {
 	if mdCache != nil {
@@ -247,15 +248,17 @@ func renderMarkdownSegment(
 		}
 	}
 	if rendererErr == nil {
-		if rendered, err := renderer.Render(text); err == nil {
-			result := strings.TrimRight(rendered, "\n") + "\n"
+		// Glamour measures a tab as no cells, so the tabs go before it renders.
+		// It only breaks lines at spaces; Pane Fit cuts what is still too wide.
+		if rendered, err := renderer.Render(el.ExpandTabs(text)); err == nil {
+			result := el.FitStyledText(strings.TrimRight(rendered, "\n"), width) + "\n"
 			if mdCache != nil {
 				mdCache[text] = result
 			}
 			return result
 		}
 	}
-	return text
+	return el.FitText(text, width)
 }
 
 func (m viewerModel) ensureRenderer() (viewerModel, *glamour.TermRenderer, error) {
@@ -334,34 +337,33 @@ func renderRoleHeaderBadge(theme *el.Theme, style lipgloss.Style, label, annotat
 	return badge + " " + theme.StyleRuleHR.Render(strings.Repeat("─", ruleLen)) + annotation + "\n\n"
 }
 
-func renderThinkingBlock(theme *el.Theme, text string) string {
+func renderThinkingBlock(theme *el.Theme, text string, width int) string {
+	return renderBorderedThought(theme, "Thinking", theme.StyleThinkLine, text, width)
+}
+
+func renderThinkingUnavailableBlock(theme *el.Theme, width int) string {
+	return renderBorderedThought(
+		theme, "Thinking unavailable", theme.StyleSubtitle, hiddenThinkingUnavailableText, width,
+	)
+}
+
+// renderBorderedThought renders label over text behind a left border. The text
+// is fitted to the room right of the border, so wrapped rows keep the border.
+func renderBorderedThought(theme *el.Theme, label string, style lipgloss.Style, text string, width int) string {
 	var sb strings.Builder
-	sb.WriteString(theme.StyleThinkLabel.Render("Thinking"))
+	sb.WriteString(theme.StyleThinkLabel.Render(label))
 	sb.WriteString("\n")
 
 	border := theme.StyleThinkBorder.Render("▎")
+	rowWidth := max(width-leftBorderPrefixW, 1)
 	for line := range strings.SplitSeq(text, "\n") {
-		sb.WriteString(border)
-		sb.WriteString(" ")
-		sb.WriteString(theme.StyleThinkLine.Render(line))
-		sb.WriteString("\n")
+		for row := range strings.SplitSeq(el.FitLine(line, rowWidth), "\n") {
+			sb.WriteString(border)
+			sb.WriteString(" ")
+			sb.WriteString(style.Render(row))
+			sb.WriteString("\n")
+		}
 	}
 	sb.WriteString("\n")
 	return sb.String()
-}
-
-func renderThinkingUnavailableBlock(theme *el.Theme) string {
-	var sb strings.Builder
-	sb.WriteString(theme.StyleThinkLabel.Render("Thinking unavailable"))
-	sb.WriteString("\n")
-
-	sb.WriteString(theme.StyleThinkBorder.Render("▎"))
-	sb.WriteString(" ")
-	sb.WriteString(theme.StyleSubtitle.Render(hiddenThinkingUnavailableText))
-	sb.WriteString("\n\n")
-	return sb.String()
-}
-
-func renderStyledToolCall(theme *el.Theme, text string) string {
-	return theme.StyleToolCallItalic.Render(text) + "\n"
 }

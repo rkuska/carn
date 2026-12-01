@@ -346,3 +346,40 @@ func (w Workspace) WriteContextGrowthSession(tb testing.TB) string {
 	}
 	return w.WriteRawSession(tb, "project-a", "session-context-growth.jsonl", strings.Join(lines, "\n")+"\n")
 }
+
+// LongLineToken is the unbreakable token of the session written by
+// WriteLongLineSession. It is longer than any pane a scenario opens.
+const LongLineToken = "https://example.com/" +
+	"part/part/part/part/part/part/part/part/part/part/part/part/part/part/" +
+	"part/part/part/part/part/part/part/part/part/part/part/part/part/part/TOKEN_END"
+
+// WriteLongLineSession writes a synthetic Claude session whose content does not
+// fit a pane: a thinking line of many words, a token without a break and a
+// code block indented with tabs.
+func (w Workspace) WriteLongLineSession(tb testing.TB) string {
+	tb.Helper()
+
+	thinking := strings.Repeat("a long thought keeps going ", 12) + "THINK_END"
+	text := "See " + LongLineToken + "\n\n```go\nfunc main() {\n\tif ready {\n\t\treturn\n\t}\n}\n```\n\nDone."
+	record := func(kind string, offset int, message map[string]any) string {
+		return mustJSON(tb, map[string]any{
+			"type":      kind,
+			"sessionId": "long-lines",
+			"slug":      "long-lines",
+			"cwd":       "/workspace/project",
+			"timestamp": scenarioTimestamp.Add(time.Duration(offset) * time.Second).Format(time.RFC3339Nano),
+			"message":   message,
+		})
+	}
+	content := strings.Join([]string{
+		record("user", 0, map[string]any{"role": "user", "content": "Show me the long lines."}),
+		record("assistant", 5, map[string]any{
+			"role": "assistant", "model": "claude-sonnet-4",
+			"content": []map[string]any{
+				{"type": "thinking", "thinking": thinking, "signature": "sig"},
+				{"type": "text", "text": text},
+			},
+		}),
+	}, "\n")
+	return w.WriteRawSession(tb, "project-long", "long-lines.jsonl", content)
+}

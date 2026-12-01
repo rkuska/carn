@@ -221,6 +221,11 @@ Press `?` at any time to open the help overlay.
 | `r` | **r**esume session |
 | `q` / `esc` | Back to browser |
 
+Every transcript line is fitted to the pane: long lines wrap at spaces, a
+word longer than the pane is cut, and tabs are drawn as spaces up to the
+next 4-column tab stop. Wrapped thinking and tool result rows keep their
+left border. The transcript never scrolls sideways.
+
 #### Copying text from the transcript
 
 - `y` copies the visible conversation, a selected plan, or the raw source

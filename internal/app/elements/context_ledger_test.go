@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFormatContextTokens(t *testing.T) {
@@ -211,8 +212,12 @@ func TestRenderGrowthTagLine(t *testing.T) {
 			want: "[Read: a.go] " + strings.Repeat("·", 18) + " ▲ +31.7k",
 		},
 		{
-			name: "long call is truncated to keep the tag", call: "[Bash: go test -v ./internal/stats/...]", width: 30,
-			want: "[Bash: go test -… ··· ▲ +31.7k",
+			name: "long call wraps below the tagged row", call: "[Bash: go test -v ./internal/stats]", width: 30,
+			want: "[Bash: go test -v ··· ▲ +31.7k\n./internal/stats]",
+		},
+		{
+			name: "word longer than the room beside the tag is cut", call: "[Read: internal/app/browser/viewer.go]", width: 30,
+			want: "[Read: ·············· ▲ +31.7k\ninternal/app/brow\nser/viewer.go]",
 		},
 	}
 
@@ -223,9 +228,51 @@ func TestRenderGrowthTagLine(t *testing.T) {
 			got := ansi.Strip(theme.RenderGrowthTagLine(tt.call, tag, tt.width))
 
 			assert.Equal(t, tt.want, got)
-			assert.LessOrEqual(t, lipgloss.Width(got), tt.width)
+			for row := range strings.SplitSeq(got, "\n") {
+				assert.LessOrEqual(t, lipgloss.Width(row), tt.width, "row %q", row)
+			}
 		})
 	}
+}
+
+func TestRenderToolCall(t *testing.T) {
+	t.Parallel()
+
+	theme := NewTheme(true)
+
+	tests := []struct {
+		name  string
+		call  string
+		width int
+		want  string
+	}{
+		{name: "short call stays on one row", call: "[Read: a.go]", width: 40, want: "[Read: a.go]"},
+		{
+			name: "long call wraps at spaces", call: "[Bash: go test -v ./internal/stats]", width: 20,
+			want: "[Bash: go test -v\n./internal/stats]",
+		},
+		{name: "tab is expanded", call: "[Bash: a\tb]", width: 40, want: "[Bash: a    b]"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, ansi.Strip(theme.RenderToolCall(tt.call, tt.width)))
+		})
+	}
+}
+
+func TestRenderToolCallStylesEveryRow(t *testing.T) {
+	t.Parallel()
+
+	theme := NewTheme(true)
+
+	rows := strings.Split(theme.RenderToolCall("[Bash: go test -v ./internal/stats]", 20), "\n")
+
+	require.Len(t, rows, 2)
+	assert.Equal(t, theme.StyleToolCallItalic.Render("[Bash: go test -v"), rows[0])
+	assert.Equal(t, theme.StyleToolCallItalic.Render("./internal/stats]"), rows[1])
 }
 
 func TestRenderGrowthTagLineHidesTheTagWhenNothingFits(t *testing.T) {
@@ -236,7 +283,7 @@ func TestRenderGrowthTagLineHidesTheTagWhenNothingFits(t *testing.T) {
 
 	got := ansi.Strip(theme.RenderGrowthTagLine("[Read: a.go]", tag, 10))
 
-	assert.Equal(t, "[Read: a.go]", got)
+	assert.Equal(t, "[Read:\na.go]", got, "without the tag the call still fits the pane")
 }
 
 func TestRenderContextResetDivider(t *testing.T) {

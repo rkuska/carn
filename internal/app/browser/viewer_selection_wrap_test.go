@@ -82,7 +82,7 @@ func TestWrapSelectionContent(t *testing.T) {
 			want:    "日本語\nのテキ\nスト\n",
 		},
 		{name: "multibyte line that fits is not broken", content: "héllo wörld\n", width: 11, want: "héllo wörld\n"},
-		{name: "tab becomes the four spaces the viewport draws", content: "\tif x {\n", width: 20, want: "    if x {\n"},
+		{name: "tab is expanded to its tab stop", content: "\tif x {\n", width: 20, want: "    if x {\n"},
 		{
 			name:    "tab indentation counts toward the width",
 			content: "\t\treturn alpha beta\n",
@@ -276,23 +276,6 @@ func TestViewerSelectionModeSearchJumpsPastWrappedLines(t *testing.T) {
 	require.Len(t, m.matches, 1)
 	assert.Equal(t, "short follow up", viewerLines(m)[m.matches[0].line])
 	assert.Contains(t, ansi.Strip(m.paneView(m.theme.ColorPrimary)), "short follow up")
-}
-
-func TestViewerSelectionModeResetsHorizontalScroll(t *testing.T) {
-	t.Parallel()
-
-	session := selectionWrapSession()
-	session.Messages[1].Text = "```\n" + selectionWrapLongToken + selectionWrapLongToken + "\n```"
-	m := newTestViewer(session, 40, 60)
-	m.viewport.ScrollRight(20)
-	require.Positive(t, m.viewport.XOffset(), "an unwrapped code line scrolls sideways in the framed view")
-
-	m, _ = m.Update(tea.KeyPressMsg{Text: "v"})
-
-	assert.Equal(t, 0, m.viewport.XOffset())
-	plain := ansi.Strip(m.paneView(m.theme.ColorPrimary))
-	assert.Contains(t, plain, "## You", "the start of every wrapped line must be visible")
-	assert.Contains(t, plain, "alpha bravo")
 }
 
 func TestViewerSelectionModeTabIndentedLinesFitThePane(t *testing.T) {

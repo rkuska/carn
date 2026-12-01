@@ -162,18 +162,46 @@ func (t *Theme) RenderGrowthTag(tokens int, large bool) string {
 	return t.StyleSubtitle.Render(label)
 }
 
-// RenderGrowthTagLine renders a tool-call line with tag right-aligned behind a
-// dotted leader, exactly width cells wide. A call too long for the tag is
-// truncated; when not even a short call fits, the tag is dropped.
-func (t *Theme) RenderGrowthTagLine(call, tag string, width int) string {
-	tagWidth := lipgloss.Width(tag)
-	budget := width - tagWidth - 2 - growthLeaderMin
-	if budget < growthCallMinWidth {
-		return t.StyleToolCallItalic.Render(call)
+// RenderToolCall renders a tool call with Pane Fit: a call longer than width
+// wraps onto further rows.
+func (t *Theme) RenderToolCall(call string, width int) string {
+	return t.styleToolCallRows(FitText(call, width))
+}
+
+// styleToolCallRows styles every row on its own, so no row is padded to the
+// longest one.
+func (t *Theme) styleToolCallRows(rows string) string {
+	if strings.IndexByte(rows, '\n') < 0 {
+		return t.StyleToolCallItalic.Render(rows)
 	}
+	var sb strings.Builder
+	first := true
+	for row := range strings.SplitSeq(rows, "\n") {
+		if !first {
+			sb.WriteByte('\n')
+		}
+		first = false
+		sb.WriteString(t.StyleToolCallItalic.Render(row))
+	}
+	return sb.String()
+}
+
+// RenderGrowthTagLine renders a tool call with tag right-aligned behind a
+// dotted leader on its first row, which is exactly width cells wide. The call
+// keeps to the room left of the tag and wraps onto further rows when it is too
+// long. When not even a short call fits beside the tag, the tag is dropped.
+func (t *Theme) RenderGrowthTagLine(call, tag string, width int) string {
+	budget := width - lipgloss.Width(tag) - 2 - growthLeaderMin
+	if budget < growthCallMinWidth {
+		return t.RenderToolCall(call, width)
+	}
+	first, rest, wrapped := strings.Cut(FitText(call, budget), "\n")
 	// The budget leaves room for the shortest leader, so the join always fits.
-	line, _ := t.joinGrowthTag(t.StyleToolCallItalic.Render(ansi.Truncate(call, budget, "…")), tag, width)
-	return line
+	line, _ := t.joinGrowthTag(t.StyleToolCallItalic.Render(first), tag, width)
+	if !wrapped {
+		return line
+	}
+	return line + "\n" + t.styleToolCallRows(rest)
 }
 
 // joinGrowthTag puts tag behind a dotted leader after line so the result is

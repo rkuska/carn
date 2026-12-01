@@ -654,6 +654,59 @@ func TestScenarioContextGrowthLedgerAndDock(t *testing.T) {
 	harness.quit(t)
 }
 
+func TestScenarioTranscriptFitsLongLinesToThePane(t *testing.T) {
+	workspace := helpers.NewWorkspace(t)
+	workspace.WriteLongLineSession(t)
+
+	harness := newScenarioHarness(t, workspace, 90, 40)
+	harness.waitForText(t, "Import Workspace")
+	harness.pressEnter()
+	harness.waitForText(t, "import finished and refreshed the local store")
+	harness.pressEnter()
+	harness.waitForText(t, "long-lines")
+
+	// Fullscreen with thinking shown: the long thinking line wraps behind its
+	// border instead of ending at the pane edge.
+	harness.pressEnter()
+	harness.waitForText(t, "Show me the long lines.")
+	harness.pressText("O")
+	harness.waitForText(t, "[full]")
+	harness.pressText("t")
+	harness.waitForText(t, "THINK_END")
+
+	// The token is cut over several rows and reads whole when they are joined.
+	// The tab-indented code is on screen and no row is truncated by the frame.
+	harness.waitForText(t, "if ready {")
+	require.Contains(t, framedPaneText(harness.currentView()), helpers.LongLineToken)
+	assertViewDoesNotContain(t, harness, "…│")
+
+	// Sideways scroll is gone, so the keys leave the view alone.
+	before := harness.currentView()
+	harness.pressText("l")
+	harness.pressText("j")
+	harness.pressText("k")
+	harness.waitForText(t, "Show me the long lines.")
+	require.Equal(t, before, harness.currentView())
+
+	// Selection Mode shows the same content, wrapped as well.
+	harness.pressText("v")
+	harness.waitForText(t, "[selection]")
+	harness.waitForText(t, "THINK_END")
+	require.Contains(t, strings.ReplaceAll(harness.currentView(), "\n", ""), helpers.LongLineToken)
+
+	harness.quit(t)
+}
+
+// framedPaneText joins the rows of a framed pane without the border and the
+// padding, so text cut over several rows reads as one again.
+func framedPaneText(view string) string {
+	var sb strings.Builder
+	for row := range strings.SplitSeq(view, "\n") {
+		sb.WriteString(strings.TrimSpace(strings.Trim(strings.TrimSpace(row), "│")))
+	}
+	return sb.String()
+}
+
 func assertViewDoesNotContain(t *testing.T, harness *programHarness, text string) {
 	t.Helper()
 	require.NotContains(t, harness.currentView(), text)

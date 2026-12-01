@@ -185,6 +185,7 @@ Use these terms when referring to different parts of the project in prompts.
 | **Inset Box** | Rounded border with padding, no custom title bar. Used for plan display. |
 | **Chrome** | Non-content decoration: borders + footer. `framedChromeHeight = 4` (top border + 2 footer rows + bottom border). |
 | **Key Hint** | Footer text where the key name is highlighted white: "Press `Enter` to open". |
+| **Pane Fit** | The rule that no rendered transcript line is wider than the pane's content width, measured the way it is drawn. Tabs become spaces up to the next 4-column tab stop before anything is measured; lines break at spaces and only a word longer than the pane is cut. Every segment renderer fits its own lines, so the viewport never scrolls sideways. |
 
 ## Testing
 

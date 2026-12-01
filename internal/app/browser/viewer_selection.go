@@ -3,8 +3,6 @@ package browser
 import (
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
-
 	el "github.com/rkuska/carn/internal/app/elements"
 )
 
@@ -21,11 +19,10 @@ func (m viewerModel) renderSelectionContent(key viewerRenderKey) viewerModel {
 	return m.applyRenderedContent(value)
 }
 
-// wrapSelectionContent wraps the plain Selection Mode text to width cells, so
+// wrapSelectionContent applies Pane Fit to the plain Selection Mode text, so
 // the viewport shows every line in full instead of cutting it at the pane
-// edge. Lines break at spaces; a word longer than width is cut; tabs become
-// the spaces they are drawn as. Each segment offset moves to the start of the
-// wrapped line its segment begins on, which keeps the offsets ascending.
+// edge. Each segment offset moves to the start of the wrapped line its segment
+// begins on, which keeps the offsets ascending.
 func wrapSelectionContent(content string, offsets []el.SegmentOffset, width int) (string, []el.SegmentOffset) {
 	if width < 1 || content == "" {
 		return content, offsets
@@ -44,25 +41,11 @@ func wrapSelectionContent(content string, offsets []el.SegmentOffset, width int)
 		for len(moved) < len(offsets) && offsets[len(moved)].Offset <= lineEnd {
 			moved = append(moved, el.SegmentOffset{Offset: sb.Len(), MsgIndex: offsets[len(moved)].MsgIndex})
 		}
-		sb.WriteString(wrapSelectionLine(line, width))
+		sb.WriteString(el.FitLine(line, width))
 		lineStart = lineEnd + 1
 	}
 	for _, offset := range offsets[len(moved):] {
 		moved = append(moved, el.SegmentOffset{Offset: sb.Len(), MsgIndex: offset.MsgIndex})
 	}
 	return sb.String(), moved
-}
-
-// selectionTabSpaces is what lipgloss draws for a tab when the viewport renders
-// its lines. A tab measures zero cells, so wrapping has to see the spaces.
-const selectionTabSpaces = "    "
-
-// wrapSelectionLine wraps one line. A cell is at least one byte, so a line of
-// at most width bytes always fits and skips the grapheme walk.
-func wrapSelectionLine(line string, width int) string {
-	line = strings.ReplaceAll(line, "\t", selectionTabSpaces)
-	if len(line) <= width {
-		return line
-	}
-	return ansi.Wrap(line, width, "")
 }

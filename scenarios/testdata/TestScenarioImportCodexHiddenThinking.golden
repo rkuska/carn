@@ -13,7 +13,8 @@
 │  Codex  0.114.0  gpt-5.4  4 msgs (2 main)  130k token...│ │  Assistant ───────────────────────────────────────────── │
 │  # Import Codex sessions                                │ │                                                          │
 │                                                         │ │ Thinking unavailable                                     │
-│                                                         │ │ ▎ Codex recorded reasoning for this reply, but no readab │
+│                                                         │ │ ▎ Codex recorded reasoning for this reply, but no        │
+│                                                         │ │ ▎ readable thinking summary was stored.                  │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │   First answer without visible thinking.                 │
@@ -34,7 +35,6 @@
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
-│                                                         │ │                                                          │
 ╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯
- -m system  -v select  y copy  e export  tab focus list  O fullscreen  ? help  q/esc back L1-30/30  [thinking]  [split] 
+ -m system  -v select  y copy  e export  tab focus list  O fullscreen  ? help  q/esc back L1-31/31  [thinking]  [split] 
  thinking: on                                                                                                           

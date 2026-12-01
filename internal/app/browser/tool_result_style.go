@@ -12,44 +12,28 @@ import (
 	conv "github.com/rkuska/carn/internal/conversation"
 )
 
-const toolResultPrefixW = 2 // ▎ border (1 cell) + space (1 cell)
+const leftBorderPrefixW = 2 // ▎ border (1 cell) + space (1 cell)
 
 // renderStyledToolResult renders a tool result with lipgloss styling:
 // colored header badge, dark background content area with left border,
 // and per-line diff coloring for structured patches.
 func renderStyledToolResult(theme *el.Theme, tr conv.ToolResult, width int) string {
-	var sb strings.Builder
-
 	// Choose badge color based on error status
 	borderColor := theme.ColorPrimary
 	if tr.IsError {
 		borderColor = theme.ColorDiffRemove
 	}
 
-	name := "Result"
-	if tr.ToolName != "" {
-		name = tr.ToolName
-	}
-	if tr.IsError {
-		sb.WriteString(theme.StyleToolResultErrorBadge.Render(name))
-	} else {
-		sb.WriteString(theme.StyleToolResultBadge.Render(name))
-	}
-
 	// Build content lines early so we can show line count
 	contentLines := buildContentLines(tr)
 
-	summary := tr.ToolSummary
-	if summary == "" && tr.ToolName == "" {
-		summary = contentFallbackSummary(tr.Content)
-	}
-	if summary != "" {
-		sb.WriteString(" ")
-		sb.WriteString(theme.StyleSubtitle.Render(summary))
-	}
-	if len(contentLines) > 0 {
-		lineCount := fmt.Sprintf(" %d lines", len(contentLines))
-		sb.WriteString(theme.StyleSubtitle.Render(lineCount))
+	var sb strings.Builder
+	writeToolResultHeader(theme, &sb, tr, len(contentLines))
+	// A header that fits comes back as it is and stays in the builder.
+	header := sb.String()
+	if fitted := el.FitStyledText(header, width); fitted != header {
+		sb.Reset()
+		sb.WriteString(fitted)
 	}
 	sb.WriteString("\n")
 
@@ -60,6 +44,32 @@ func renderStyledToolResult(theme *el.Theme, tr conv.ToolResult, width int) stri
 
 	sb.WriteString("\n")
 	return sb.String()
+}
+
+// writeToolResultHeader writes the badge, the summary and the line count of a
+// tool result as one line; the caller fits it to the pane.
+func writeToolResultHeader(theme *el.Theme, sb *strings.Builder, tr conv.ToolResult, lineCount int) {
+	name := "Result"
+	if tr.ToolName != "" {
+		name = tr.ToolName
+	}
+	if tr.IsError {
+		sb.WriteString(theme.StyleToolResultErrorBadge.Render(name))
+	} else {
+		sb.WriteString(theme.StyleToolResultBadge.Render(name))
+	}
+
+	summary := tr.ToolSummary
+	if summary == "" && tr.ToolName == "" {
+		summary = contentFallbackSummary(tr.Content)
+	}
+	if summary != "" {
+		sb.WriteString(" ")
+		sb.WriteString(theme.StyleSubtitle.Render(el.ExpandTabs(summary)))
+	}
+	if lineCount > 0 {
+		sb.WriteString(theme.StyleSubtitle.Render(fmt.Sprintf(" %d lines", lineCount)))
+	}
 }
 
 // contentFallbackSummary returns the first non-empty trimmed line of content,
@@ -105,7 +115,7 @@ func renderContentArea(
 		Foreground(borderClr).
 		Render("▎")
 
-	contentWidth := max(width-toolResultPrefixW, 1)
+	contentWidth := max(width-leftBorderPrefixW, 1)
 
 	for _, line := range lines {
 		style := theme.StyleDiffBg
@@ -120,7 +130,7 @@ func renderContentArea(
 			}
 		}
 
-		wrapped := ansi.Hardwrap(line, contentWidth, false)
+		wrapped := ansi.Hardwrap(el.ExpandTabs(line), contentWidth, false)
 		for subLine := range strings.SplitSeq(wrapped, "\n") {
 			sb.WriteString(border)
 			sb.WriteString(" ")
