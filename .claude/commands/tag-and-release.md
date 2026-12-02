@@ -97,8 +97,6 @@ docs: refresh baseline documents for release
 
 Update PERF_BASELINE.md, CLAUDE.md, and VOCABULARY.md to reflect
 the current state of the codebase ahead of tagging.
-
-Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>
 EOF
 
 git add PERF_BASELINE.md CLAUDE.md VOCABULARY.md
@@ -211,8 +209,6 @@ docs(release): add ${VERSION} release notes
 Add human-readable release notes for ${VERSION} covering
 ${SCOPE}. The release workflow reads this file and uses it
 as the GitHub release body.
-
-Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>
 EOF
 
 git add releases/${VERSION}.md CHANGELOG.md
